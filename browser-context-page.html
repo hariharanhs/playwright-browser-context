@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Browser / Context / Page Lab</title>
+  <style>
+    body { font-family: Arial, sans-serif; max-width: 760px; margin: 36px auto; padding: 0 16px; }
+    .card { border: 1px solid #ddd; border-radius: 8px; padding: 18px; margin-top: 16px; }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+    button, input { padding: 8px 12px; font-size: 14px; }
+    button { cursor: pointer; }
+    .badge { display: inline-block; padding: 3px 8px; border-radius: 4px; background: #eef2ff; font-size: 12px; }
+    ul { margin-top: 10px; }
+  </style>
+</head>
+<body>
+  <h1>Browser / Context / Page Practice Lab</h1>
+  <p>Use this app to test <code>Browser</code>, <code>BrowserContext</code>, <code>Page</code>, lifecycle, multiple pages/contexts, and incognito-like isolation.</p>
+
+  <div class="card">
+    <h2>Context &amp; Page Controls</h2>
+    <div class="row">
+      <button id="open-popup-btn" type="button">Open External Help Tab</button>
+      <button id="open-modal-win-btn" type="button">Open Secondary Window</button>
+      <button id="reset-state-btn" type="button">Reset Local Counter</button>
+    </div>
+    <p>Page ID: <code id="page-id"></code> | Opened at: <span id="opened-at"></span></p>
+  </div>
+
+  <div class="card">
+    <h2>Isolated Context State (`localStorage` Counter &amp; Notes) <span class="badge" id="ctx-badge"></span></h2>
+    <p>Context Counter: <strong id="counter-val">0</strong></p>
+    <div class="row">
+      <button id="inc-btn" type="button">Increment Counter</button>
+      <input id="note-input" type="text" placeholder="Add context note..." />
+      <button id="add-note-btn" type="button">Save Note</button>
+    </div>
+    <ul id="notes-list"></ul>
+  </div>
+
+  <div class="card">
+    <h2>Lifecycle Event Log</h2>
+    <ul id="event-log"></ul>
+  </div>
+
+  <script>
+    const COUNTER_KEY = 'bcp_lab_counter';
+    const NOTES_KEY = 'bcp_lab_notes';
+
+    const pageIdEl = document.getElementById('page-id');
+    const openedAtEl = document.getElementById('opened-at');
+    const counterValEl = document.getElementById('counter-val');
+    const notesListEl = document.getElementById('notes-list');
+    const eventLogEl = document.getElementById('event-log');
+    const ctxBadgeEl = document.getElementById('ctx-badge');
+
+    const pageId = 'page_' + Math.random().toString(36).slice(2, 8);
+    pageIdEl.textContent = pageId;
+    openedAtEl.textContent = new Date().toISOString();
+    ctxBadgeEl.textContent = window.opener ? 'CHILD / POPUP PAGE' : 'PRIMARY PAGE';
+
+    function logEvent(msg) {
+      const li = document.createElement('li');
+      li.textContent = `[${new Date().toLocaleTimeString()}] (${pageId}) ${msg}`;
+      eventLogEl.prepend(li);
+    }
+
+    function getCounter() {
+      return Number(localStorage.getItem(COUNTER_KEY) || '0');
+    }
+
+    function setCounter(val) {
+      localStorage.setItem(COUNTER_KEY, String(val));
+      counterValEl.textContent = String(val);
+    }
+
+    function getNotes() {
+      try {
+        return JSON.parse(localStorage.getItem(NOTES_KEY) || '[]');
+      } catch (_) {
+        return [];
+      }
+    }
+
+    function renderNotes() {
+      const notes = getNotes();
+      notesListEl.innerHTML = '';
+      notes.forEach((n) => {
+        const li = document.createElement('li');
+        li.textContent = n;
+        notesListEl.appendChild(li);
+      });
+    }
+
+    document.getElementById('inc-btn').addEventListener('click', () => {
+      const next = getCounter() + 1;
+      setCounter(next);
+      logEvent('Counter incremented to ' + next);
+    });
+
+    document.getElementById('add-note-btn').addEventListener('click', () => {
+      const input = document.getElementById('note-input');
+      const text = input.value.trim();
+      if (!text) return;
+      const notes = getNotes();
+      notes.push(text);
+      localStorage.setItem(NOTES_KEY, JSON.stringify(notes));
+      input.value = '';
+      renderNotes();
+      logEvent('Saved note: ' + text);
+    });
+
+    document.getElementById('reset-state-btn').addEventListener('click', () => {
+      localStorage.removeItem(COUNTER_KEY);
+      localStorage.removeItem(NOTES_KEY);
+      setCounter(0);
+      renderNotes();
+      logEvent('Reset context localStorage state');
+    });
+
+    document.getElementById('open-popup-btn').addEventListener('click', () => {
+      const win = window.open(window.location.href + '?tab=help', '_blank');
+      logEvent(win ? 'Opened new tab (?tab=help)' : 'Popup blocked');
+    });
+
+    document.getElementById('open-modal-win-btn').addEventListener('click', () => {
+      const win = window.open(window.location.href + '?win=secondary', 'SecondaryLabWindow', 'width=640,height=480');
+      logEvent(win ? 'Opened secondary window' : 'Secondary window blocked');
+    });
+
+    window.addEventListener('storage', (e) => {
+      if (e.key === COUNTER_KEY) counterValEl.textContent = e.newValue || '0';
+      if (e.key === NOTES_KEY) renderNotes();
+      logEvent('Storage synced from another page in same context');
+    });
+
+    setCounter(getCounter());
+    renderNotes();
+    logEvent('Page loaded');
+  </script>
+</body>
+</html>
